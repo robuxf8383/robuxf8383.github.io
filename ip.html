@@ -108,16 +108,17 @@
 
   .idxhead{font-family:var(--mono); font-size:13px; color:#cfe6ff; padding:6px 8px 4px}
   .rule{border-bottom:1px solid #000; box-shadow:0 1px 0 var(--light)}
-  .sched{flex:1; overflow:auto; background:var(--face2); -webkit-overflow-scrolling:touch; min-height:140px}
+  .sched{flex:1; overflow:auto; background:var(--face2); -webkit-overflow-scrolling:touch; min-height:140px; padding:6px 0}
 
-  .prog{border-bottom:1px solid #000}
+  .prog{border-bottom:1px solid #000; margin-bottom:12px}
+  .prog:last-child{margin-bottom:0}
   .prog.rowA .phead{background:var(--face2)}
   .prog.rowB .phead{background:#141414}
   .phead{display:flex; align-items:stretch}
-  .line{flex:1; min-width:0; padding:5px 0 5px 7px; font-family:var(--mono);
-    display:flex; flex-wrap:wrap; align-items:center; gap:2px 0}
+  .line{flex:1; min-width:0; padding:9px 0 9px 7px; font-family:var(--mono); font-size:1.4em;
+    display:flex; flex-wrap:wrap; align-items:center; gap:4px 0}
   .ip{color:#cfe6ff; padding-right:8px; user-select:text}
-  .tok{color:#7fb0ff; text-decoration:none; padding:1px 6px 1px 0; white-space:nowrap}
+  .tok{color:#7fb0ff; text-decoration:none; padding:1px 8px 1px 0; white-space:nowrap}
   .tok:hover{text-decoration:underline}
   .tok .p{color:#5fb0f5}
   .tok .svc{color:var(--muted)}
@@ -162,7 +163,7 @@
         <summary>Advanced &mdash; paste / edit raw source</summary>
         <div class="field" style="margin-top:6px">
           <label for="raw">Raw HTML / text (Censys or Shodan export)</label>
-          <textarea id="raw" rows="6" placeholder="Paste the saved search-results HTML here, or load a file above."></textarea>
+          <textarea id="raw" rows="6" placeholder="Paste the saved search-results HTML here, or load a file above. If a file is loaded, this box is only used if you type something in it."></textarea>
         </div>
       </details>
 
@@ -208,7 +209,11 @@ setInterval(()=>{ const d=new Date();
   $('#clock').textContent = WD[d.getDay()]+' '+d.toLocaleTimeString([], {hour12:false});
 }, 1000);
 
-const state = { hosts: [] };
+/* state.fileRaw holds a loaded file's content WITHOUT mirroring it into the
+   textarea (dumping large exports into a <textarea> is what caused the lag).
+   The raw textarea remains available for manual paste/edit and, if the user
+   types into it, takes priority over a loaded file. */
+const state = { hosts: [], fileRaw: '' };
 
 function setStatus(m){ $('#stMsg').textContent = m; }
 function showErr(msg){ const n=$('#notice'); n.className='notice err'; n.style.display='block'; n.textContent=msg; setStatus(msg); }
@@ -219,16 +224,77 @@ function clearNotice(){ $('#notice').style.display='none'; }
 $('#fileIn').addEventListener('change', e=>{
   const f = e.target.files[0];
   if(!f) return;
-  $('#fname').textContent = f.name+' ('+Math.round(f.size/1024)+' KB)';
+  $('#fname').textContent = f.name+' ('+Math.round(f.size/1024)+' KB) — press Parse';
   const r = new FileReader();
-  r.onload = ()=>{ $('#raw').value = r.result; $('#advBox').open = true; };
+  r.onload = ()=>{
+    state.fileRaw = r.result;
+    clearNotice();
+    setStatus('File loaded — press Parse.');
+  };
   r.onerror = ()=> showErr('Could not read that file.');
   r.readAsText(f);
 });
 
+/* ---------------- MHT / MHTML unwrapping ----------------
+   A saved .mht/.mhtml is a MIME multipart document: the actual page HTML is
+   just one part among many (fonts, images, stylesheets), each quoted-printable
+   or base64 encoded. Earlier this tool ran its IP:port heuristics over the
+   *entire* raw multipart file, including those other parts — binary font/image
+   payloads happen to contain digit/slash text that looks like "port/service"
+   chips, and the HTML's own <script> content (e.g. the SVG namespace string
+   "http://www.w3.org/2000/svg") could get swept in too, producing bogus hosts
+   like fake IPs on port 2000. Unwrapping to just the text/html part fixes both
+   the noise and most of the size (a multi-MB export shrinks to its actual
+   HTML, which is what actually gets scanned for IP:port pairs).
+------------------------------------------------------------------------- */
+function decodeQuotedPrintable(str){
+  str = str.replace(/=\r\n/g, '').replace(/=\n/g, '');
+  const bytes = [];
+  for(let i=0;i<str.length;i++){
+    const c = str[i];
+    if(c === '=' && /^[0-9A-Fa-f]{2}$/.test(str.substr(i+1,2))){
+      bytes.push(parseInt(str.substr(i+1,2),16));
+      i += 2;
+    } else {
+      bytes.push(str.charCodeAt(i) & 0xff);
+    }
+  }
+  try{ return new TextDecoder('utf-8').decode(new Uint8Array(bytes)); }
+  catch(e){ return str; }
+}
+function decodeBase64ToText(str){
+  try{
+    const bin = atob(str.replace(/[\r\n\s]/g,''));
+    const bytes = new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder('utf-8').decode(bytes);
+  }catch(e){ return ''; }
+}
+function extractMhtHtmlPart(text){
+  if(!/Content-Type:\s*multipart\/related/i.test(text)) return null;
+  const bm = text.match(/boundary="([^"]+)"/i) || text.match(/boundary=([^\s;]+)/i);
+  if(!bm) return null;
+  const boundary = bm[1];
+  const parts = text.split('--'+boundary);
+  for(const part of parts){
+    if(!/Content-Type:\s*text\/html/i.test(part)) continue;
+    const sepM = part.match(/\r?\n\r?\n/);
+    if(!sepM) continue;
+    const sep = sepM.index + sepM[0].length;
+    const headers = part.slice(0, sep);
+    const body = part.slice(sep);
+    const encM = headers.match(/Content-Transfer-Encoding:\s*([^\r\n]+)/i);
+    const enc = encM ? encM[1].trim().toLowerCase() : '7bit';
+    if(enc === 'quoted-printable') return decodeQuotedPrintable(body);
+    if(enc === 'base64') return decodeBase64ToText(body);
+    return body;
+  }
+  return null;
+}
+
 /* ---------------- parsing ----------------
    Heuristics only — Censys/Shodan don't share one fixed markup, so this
-   looks for two common shapes anywhere in the pasted source:
+   looks for two common shapes anywhere in the source:
      A) "PORT/service"  chips near an IP   (typical Censys result card)
      B) "IP:PORT"       written together   (typical Shodan host line)
    Ports with no recognizable service name are labeled "unknown".
@@ -264,7 +330,10 @@ function bucket(s){
 
 function parseSource(src){
   if(!src || !src.trim()) throw new Error('Nothing to parse — load a file or paste source first.');
-  const text = /<[a-z][\s\S]*>/i.test(src) ? stripTags(src) : src;
+
+  const mhtHtml = extractMhtHtmlPart(src);
+  const working = mhtHtml != null ? mhtHtml : src;
+  const text = /<[a-z][\s\S]*>/i.test(working) ? stripTags(working) : working;
 
   const IP_RE = /\b(\d{1,3}(?:\.\d{1,3}){3})\b/g;
   const found = new Map(); /* ip -> Map(port -> service) */
@@ -278,7 +347,11 @@ function parseSource(src){
     const start = cur.idx;
     const end = k+1 < ipPositions.length ? ipPositions[k+1].idx : Math.min(text.length, start + 1200);
     const window = text.slice(start, end);
-    const chip = /\b(\d{1,5})\s*\/\s*([a-zA-Z][\w\-\.]{1,20})\b/g;
+    /* negative lookbehind on "/" (and word chars) before the port number keeps
+       this from matching things like ".../2000/svg" (an XML namespace URL,
+       not a port chip) — real chips are set off by whitespace/punctuation,
+       not preceded directly by a slash. */
+    const chip = /(?<![\/\w])(\d{1,5})\s*\/\s*([a-zA-Z][\w\-\.]{1,20})\b/g;
     let cm;
     while((cm = chip.exec(window))){
       const port = cm[1];
@@ -343,7 +416,7 @@ function render(){
     const toks = h.ports.map(p=>{
       const cls = bucket(p.svc);
       const url = urlFor(h.ip, p.port, p.svc);
-      return '<a class="tok c-'+cls+'" href="'+escapeHtml(url)+'" target="_blank" rel="noopener">'+
+      return '<a class="tok c-'+cls+'" href="'+escapeHtml(url)+'" target="_blank" rel="noopener noreferrer">'+
              escapeHtml(h.ip)+'<span class="p">:'+p.port+'</span> <span class="svc">('+escapeHtml(p.svc)+')</span></a>';
     }).join('');
     html += '<div class="prog '+(ri%2===0?'rowA':'rowB')+'">'+
@@ -367,7 +440,8 @@ function updateLegend(total){
 /* ---------------- actions ---------------- */
 function doParse(){
   clearNotice();
-  const src = $('#raw').value;
+  const typed = $('#raw').value;
+  const src = typed && typed.trim() ? typed : state.fileRaw;
   try{
     state.hosts = parseSource(src);
     $('#idxPanel').style.display='flex';
@@ -384,6 +458,7 @@ function doParse(){
 }
 function doClear(){
   state.hosts = [];
+  state.fileRaw = '';
   $('#raw').value=''; $('#fname').textContent='No file loaded.';
   $('#fileIn').value='';
   $('#idxPanel').style.display='none';
