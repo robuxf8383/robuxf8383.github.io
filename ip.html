@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121212">
+<title>ASNIDX</title>
+<style>
+  :root{
+    --bg:#121212; --face:#2b2b2b; --face2:#202020; --alt:#262626;
+    --light:#585858; --dark:#070707;
+    --text:#dcdcdc; --muted:#8f8f8f;
+    --title1:#10233f; --title2:#2a5296;
+    --sel:#1f4e86; --seltext:#ffffff;
+    --ok:#3f9d54; --redir:#c9a227; --bad:#c66b4a; --dead:#4a4a4a;
+    --badge:#3a3a3a;
+    --gen1:#5c1b1b; --gen2:#431313;
+    --prb1:#1c4a2b; --prb2:#143520;
+    --mono:"Consolas","Lucida Console","DejaVu Sans Mono",monospace;
+    --ui:Tahoma,"Segoe UI",Verdana,Geneva,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg);
+    background-image:radial-gradient(circle at 30% 0%,#1b1b1b,#0d0d0d 70%);
+    color:var(--text); font-family:var(--ui); font-size:12px;
+    -webkit-text-size-adjust:100%;
+    display:flex; justify-content:center; align-items:flex-start;
+    padding:6px;
+  }
+  .out{border:1px solid; border-color:var(--light) var(--dark) var(--dark) var(--light)}
+  .in {border:1px solid; border-color:var(--dark) var(--light) var(--light) var(--dark)}
+
+  .win{
+    width:100%; max-width:760px; background:var(--face);
+    display:flex; flex-direction:column; min-height:calc(100dvh - 12px);
+    box-shadow:0 0 0 1px #000, 0 8px 24px rgba(0,0,0,.6);
+  }
+  .titlebar{
+    display:flex; align-items:center; gap:6px; padding:3px 5px;
+    background:linear-gradient(90deg,var(--title1),var(--title2));
+    color:#eaf1ff; font-weight:bold; letter-spacing:.2px;
+    text-shadow:0 1px 0 #000;
+  }
+  .titlebar .tt{flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px}
+  .titlebar .clock{font-family:var(--mono); font-size:11px; background:#0c1c33;
+    padding:1px 5px; border-color:#000 #3b5c93 #3b5c93 #000; border-width:1px; border-style:solid}
+
+  .menubar{display:flex; align-items:center; gap:2px; padding:2px 3px; background:var(--face); border-bottom:1px solid var(--dark); flex-wrap:wrap}
+  .menubar button{font-size:12px; padding:2px 8px; background:transparent; color:var(--text);
+    border:1px solid transparent; cursor:pointer; font-family:var(--ui)}
+  .menubar button:hover{border-color:var(--light) var(--dark) var(--dark) var(--light); background:#343434}
+  .menubar button[disabled]{opacity:.45; cursor:default}
+  .menubar button[disabled]:hover{border-color:transparent; background:transparent}
+
+  .body{flex:1; padding:6px; display:flex; flex-direction:column; gap:6px; min-height:0}
+
+  button.btn, .btn{
+    font-family:var(--ui); font-size:12px; color:var(--text);
+    background:linear-gradient(#333,#2a2a2a); padding:5px 10px; cursor:pointer;
+    border:1px solid; border-color:var(--light) var(--dark) var(--dark) var(--light);
+    user-select:none; -webkit-tap-highlight-color:transparent;
+  }
+  .btn:active{border-color:var(--dark) var(--light) var(--light) var(--dark); background:#242424; transform:translateY(1px)}
+  .btn[disabled]{opacity:.5; cursor:default; transform:none}
+  .btn.gen{background:linear-gradient(var(--gen1),var(--gen2)); color:#ffe3e3; font-weight:bold; letter-spacing:.5px}
+  .btn.gen:active{background:#3a1010}
+  .btn.prb{background:linear-gradient(var(--prb1),var(--prb2)); color:#dcf3e2; font-weight:bold; letter-spacing:.5px}
+  .btn.prb:active{background:#102b1a}
+  input,select,textarea{
+    font-family:var(--ui); font-size:13px; color:var(--text); background:#1a1a1a;
+    padding:6px 7px; width:100%;
+    border:1px solid; border-color:var(--dark) var(--light) var(--light) var(--dark);
+  }
+  textarea{font-family:var(--mono); font-size:11px; resize:vertical}
+  input:focus,select:focus,textarea:focus{outline:1px dotted var(--muted); outline-offset:1px}
+  label{display:block; margin:0 0 2px; color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.5px}
+  .field{margin-bottom:8px}
+  .row{display:flex; gap:6px; align-items:center}
+  .grow{flex:1}
+  .muted{color:var(--muted)}
+  a{color:#7fb0ff}
+
+  .panel{background:var(--face2); padding:8px}
+  .panel h2{margin:0 0 6px; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:1px;
+    border-bottom:1px solid var(--dark); padding-bottom:4px}
+  .panel.idx{flex:1; display:flex; flex-direction:column; min-height:0}
+
+  details.adv{margin-top:6px}
+  details.adv summary{cursor:pointer; color:var(--muted); font-size:11px; user-select:none}
+  details.adv[open] summary{color:var(--text)}
+
+  .filebtn{display:inline-block; font-size:12px; padding:5px 10px; cursor:pointer;
+    background:linear-gradient(#333,#2a2a2a); color:var(--text);
+    border:1px solid; border-color:var(--light) var(--dark) var(--dark) var(--light)}
+  .filebtn input{display:none}
+  .fname{font-size:11px; color:var(--muted); margin-left:6px; word-break:break-all}
+
+  .notice{background:#3a2a12; color:#ffd9a0; padding:6px 8px; font-size:11px; border:1px solid #000}
+  .notice.err{background:#3a1616; color:#ff9c8a}
+  .notice.ok{background:#122f1c; color:#a6f0be}
+
+  .legend{display:flex; gap:4px; flex-wrap:wrap; margin:6px 0}
+  .badge{font-size:9px; padding:1px 4px; background:var(--badge); color:#cfcfcf;
+    border:1px solid #000; letter-spacing:.5px; font-family:var(--mono)}
+  .badge.b-http{color:#8ff0a6} .badge.b-https{color:#7fd0ff} .badge.b-other{color:#ffd24a}
+
+  .idxhead{font-family:var(--mono); font-size:13px; color:#cfe6ff; padding:6px 8px 4px}
+  .rule{border-bottom:1px solid #000; box-shadow:0 1px 0 var(--light)}
+  .sched{flex:1; overflow:auto; background:var(--face2); -webkit-overflow-scrolling:touch; min-height:140px}
+
+  .prog{border-bottom:1px solid #000}
+  .prog.rowA .phead{background:var(--face2)}
+  .prog.rowB .phead{background:#141414}
+  .phead{display:flex; align-items:stretch}
+  .line{flex:1; min-width:0; padding:5px 0 5px 7px; font-family:var(--mono);
+    display:flex; flex-wrap:wrap; align-items:center; gap:2px 0}
+  .ip{color:#cfe6ff; padding-right:8px; user-select:text}
+  .tok{color:#7fb0ff; text-decoration:none; padding:1px 6px 1px 0; white-space:nowrap}
+  .tok:hover{text-decoration:underline}
+  .tok .p{color:#5fb0f5}
+  .tok .svc{color:var(--muted)}
+  .tok.c-http .p{color:#8ff0a6}
+  .tok.c-https .p{color:#7fd0ff}
+  .tok.c-other .p{color:#ffd24a}
+
+  .empty{padding:16px; text-align:center; color:var(--muted)}
+
+  .statusbar{display:flex; gap:6px; padding:3px 6px; background:var(--face); border-top:1px solid var(--dark);
+    font-size:11px; color:var(--muted)}
+  .statusbar .seg{padding:1px 6px; border:1px solid; border-color:var(--dark) var(--light) var(--light) var(--dark)}
+  .statusbar .grow{overflow:hidden; white-space:nowrap; text-overflow:ellipsis; padding-top:1px}
+  .statusbar .seg.mono{font-family:var(--mono)}
+</style>
+</head>
+<body>
+<div class="win out">
+  <div class="titlebar">
+    <span class="tt" id="winTitle">ASN Host Index</span>
+    <span class="clock" id="clock">--:--:--</span>
+  </div>
+
+  <div class="menubar">
+    <button id="mParse">Parse</button>
+    <button id="mClear">Clear</button>
+    <button id="mExport" disabled>Export</button>
+    <button id="mAbout">About</button>
+  </div>
+
+  <div class="body">
+    <div id="notice" class="notice" style="display:none"></div>
+
+    <div class="panel">
+      <h2>Source</h2>
+      <div class="field">
+        <label class="filebtn" for="fileIn">Load export file&hellip;<input id="fileIn" type="file" accept=".html,.htm,.mht,.mhtml,.txt"></label>
+        <span class="fname" id="fname">No file loaded.</span>
+      </div>
+
+      <details class="adv" id="advBox">
+        <summary>Advanced &mdash; paste / edit raw source</summary>
+        <div class="field" style="margin-top:6px">
+          <label for="raw">Raw HTML / text (Censys or Shodan export)</label>
+          <textarea id="raw" rows="6" placeholder="Paste the saved search-results HTML here, or load a file above."></textarea>
+        </div>
+      </details>
+
+      <div class="row" style="margin-top:8px">
+        <button class="btn gen grow" id="btnParse">PARSE</button>
+        <button class="btn prb" id="btnClear">CLEAR</button>
+      </div>
+    </div>
+
+    <div class="panel idx" id="idxPanel" style="display:none">
+      <h2>Index</h2>
+      <div class="row">
+        <input id="filter" class="grow" placeholder="Filter IP or port&hellip;" autocapitalize="none" spellcheck="false">
+        <select id="stFilter" style="width:auto;flex:0 0 auto">
+          <option value="">All services</option>
+          <option value="http">HTTP</option>
+          <option value="https">HTTPS</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div class="legend" id="legend"></div>
+      <div class="idxhead" id="idxHead">Index of /hosts</div>
+      <div class="rule"></div>
+      <div class="sched in" id="sched"></div>
+      <div class="rule" style="margin-top:0"></div>
+    </div>
+  </div>
+
+  <div class="statusbar">
+    <span class="seg" id="stTag">ASNIDX</span>
+    <span class="grow" id="stMsg">Ready.</span>
+    <span class="seg mono" id="stCount">0</span>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function escapeHtml(s){ return (s==null?'':String(s)).replace(/[&<>"']/g,c=>({'&':'&','<':'<','>':'>','"':'"',"'":'&#39;'}[c])); }
+
+setInterval(()=>{ const d=new Date();
+  $('#clock').textContent = WD[d.getDay()]+' '+d.toLocaleTimeString([], {hour12:false});
+}, 1000);
+
+const state = { hosts: [] };
+
+function setStatus(m){ $('#stMsg').textContent = m; }
+function showErr(msg){ const n=$('#notice'); n.className='notice err'; n.style.display='block'; n.textContent=msg; setStatus(msg); }
+function showOk(msg){ const n=$('#notice'); n.className='notice ok'; n.style.display='block'; n.textContent=msg; setStatus(msg); }
+function clearNotice(){ $('#notice').style.display='none'; }
+
+/* ---------------- file load ---------------- */
+$('#fileIn').addEventListener('change', e=>{
+  const f = e.target.files[0];
+  if(!f) return;
+  $('#fname').textContent = f.name+' ('+Math.round(f.size/1024)+' KB)';
+  const r = new FileReader();
+  r.onload = ()=>{ $('#raw').value = r.result; $('#advBox').open = true; };
+  r.onerror = ()=> showErr('Could not read that file.');
+  r.readAsText(f);
+});
+
+/* ---------------- parsing ----------------
+   Heuristics only — Censys/Shodan don't share one fixed markup, so this
+   looks for two common shapes anywhere in the pasted source:
+     A) "PORT/service"  chips near an IP   (typical Censys result card)
+     B) "IP:PORT"       written together   (typical Shodan host line)
+   Ports with no recognizable service name are labeled "unknown".
+------------------------------------------- */
+const SVC_HINT = /^(http|https|ssh|ftp|ftps|sftp|telnet|smtp|smtps|pop3|imap|imaps|dns|rdp|vnc|mysql|postgres|postgresql|mongodb|redis|smb|snmp|ntp|sip|mqtt|amqp|elastic|elasticsearch|kafka|ldap|ldaps|coap|winrm|rtsp|nfs|ajp13|ipp|upnp|socks|socks5|https-alt|http-alt|http-proxy|xmpp)$/i;
+
+function stripTags(html){
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('script,style').forEach(n=>n.remove());
+  doc.querySelectorAll('br,p,div,li,tr,h1,h2,h3,h4,h5,h6,section,article').forEach(n=>{ n.after('\n'); });
+  return doc.body ? doc.body.textContent : '';
+}
+
+function guessService(port, text){
+  const m = text.match(SVC_HINT);
+  if(m) return m[0].toLowerCase();
+  if(port === '80') return 'http';
+  if(port === '443') return 'https';
+  if(port === '22') return 'ssh';
+  if(port === '21') return 'ftp';
+  return 'unknown';
+}
+function normSvc(s){
+  if(/^https/i.test(s)) return 'https';
+  if(/^http/i.test(s)) return 'http';
+  return s;
+}
+function bucket(s){
+  if(s==='http') return 'http';
+  if(s==='https') return 'https';
+  return 'other';
+}
+
+function parseSource(src){
+  if(!src || !src.trim()) throw new Error('Nothing to parse — load a file or paste source first.');
+  const text = /<[a-z][\s\S]*>/i.test(src) ? stripTags(src) : src;
+
+  const IP_RE = /\b(\d{1,3}(?:\.\d{1,3}){3})\b/g;
+  const found = new Map(); /* ip -> Map(port -> service) */
+  let m;
+
+  /* pass A: IP, then scan a following window for "port/service" chips */
+  const ipPositions = [];
+  while((m = IP_RE.exec(text))){ ipPositions.push({ ip:m[1], idx:m.index }); }
+
+  ipPositions.forEach((cur, k)=>{
+    const start = cur.idx;
+    const end = k+1 < ipPositions.length ? ipPositions[k+1].idx : Math.min(text.length, start + 1200);
+    const window = text.slice(start, end);
+    const chip = /\b(\d{1,5})\s*\/\s*([a-zA-Z][\w\-\.]{1,20})\b/g;
+    let cm;
+    while((cm = chip.exec(window))){
+      const port = cm[1];
+      if(+port < 1 || +port > 65535) continue;
+      const svc = normSvc(cm[2].toLowerCase());
+      if(!found.has(cur.ip)) found.set(cur.ip, new Map());
+      found.get(cur.ip).set(port, svc);
+    }
+  });
+
+  /* pass B: direct "IP:PORT" pairs, service guessed from nearby text */
+  const pair = /\b(\d{1,3}(?:\.\d{1,3}){3}):(\d{1,5})\b/g;
+  while((m = pair.exec(text))){
+    const ip = m[1], port = m[2];
+    if(+port < 1 || +port > 65535) continue;
+    const ctx = text.slice(Math.max(0,m.index-60), m.index+60);
+    if(!found.has(ip)) found.set(ip, new Map());
+    if(!found.get(ip).has(port)) found.get(ip).set(port, guessService(port, ctx));
+  }
+
+  if(!found.size) throw new Error('No IP:port pairs recognized in that source. Use "Paste / edit raw source" to fix the text, one line per entry like 1.2.3.4:80 http');
+
+  const hosts = [...found.entries()].map(([ip, portmap])=>({
+    ip,
+    ports: [...portmap.entries()]
+      .map(([port,svc])=>({port:+port, svc}))
+      .sort((a,b)=>a.port-b.port)
+  })).sort((a,b)=> a.ip.localeCompare(b.ip, undefined, {numeric:true}));
+
+  return hosts;
+}
+
+/* ---------------- render ---------------- */
+function urlFor(ip, port, svc){
+  const scheme = svc==='https' ? 'https' : (svc==='http' ? 'http' : (port===443?'https':'http'));
+  const def = scheme==='https' ? 443 : 80;
+  return scheme+'://'+ip+(port===def ? '' : ':'+port);
+}
+
+function visibleHosts(){
+  const f = $('#filter').value.trim().toLowerCase();
+  const sf = $('#stFilter').value;
+  return state.hosts
+    .map(h=>({ ip:h.ip, ports: h.ports.filter(p=>{
+        if(sf && bucket(p.svc)!==sf) return false;
+        if(f && !(h.ip.includes(f) || String(p.port).includes(f) || p.svc.includes(f))) return false;
+        return true;
+      }) }))
+    .filter(h=>h.ports.length);
+}
+
+function render(){
+  const box = $('#sched');
+  const list = visibleHosts();
+  const total = state.hosts.reduce((n,h)=>n+h.ports.length,0);
+  $('#idxHead').textContent = 'Index of /hosts';
+
+  if(!list.length){ box.innerHTML='<div class="empty">No matches.</div>'; updateLegend(total); return; }
+
+  let html = '';
+  list.forEach((h,ri)=>{
+    const toks = h.ports.map(p=>{
+      const cls = bucket(p.svc);
+      const url = urlFor(h.ip, p.port, p.svc);
+      return '<a class="tok c-'+cls+'" href="'+escapeHtml(url)+'" target="_blank" rel="noopener">'+
+             escapeHtml(h.ip)+'<span class="p">:'+p.port+'</span> <span class="svc">('+escapeHtml(p.svc)+')</span></a>';
+    }).join('');
+    html += '<div class="prog '+(ri%2===0?'rowA':'rowB')+'">'+
+      '<div class="phead"><div class="line">'+toks+'</div></div>'+
+    '</div>';
+  });
+  box.innerHTML = html;
+  updateLegend(total);
+}
+
+function updateLegend(total){
+  const n = {http:0, https:0, other:0};
+  state.hosts.forEach(h=>h.ports.forEach(p=>n[bucket(p.svc)]++));
+  $('#legend').innerHTML =
+    '<span class="badge b-http">HTTP '+n.http+'</span>'+
+    '<span class="badge b-https">HTTPS '+n.https+'</span>'+
+    '<span class="badge b-other">OTHER '+n.other+'</span>';
+  $('#stCount').textContent = state.hosts.length+' hosts / '+(n.http+n.https+n.other)+' ports';
+}
+
+/* ---------------- actions ---------------- */
+function doParse(){
+  clearNotice();
+  const src = $('#raw').value;
+  try{
+    state.hosts = parseSource(src);
+    $('#idxPanel').style.display='flex';
+    $('#filter').value=''; $('#stFilter').value='';
+    render();
+    showOk('Parsed '+state.hosts.length+' hosts.');
+    $('#mExport').disabled = !state.hosts.length;
+  }catch(e){
+    state.hosts = [];
+    $('#idxPanel').style.display='none';
+    showErr(e.message);
+    $('#mExport').disabled = true;
+  }
+}
+function doClear(){
+  state.hosts = [];
+  $('#raw').value=''; $('#fname').textContent='No file loaded.';
+  $('#fileIn').value='';
+  $('#idxPanel').style.display='none';
+  $('#mExport').disabled = true;
+  clearNotice();
+  setStatus('Cleared.');
+}
+function doExport(){
+  if(!state.hosts.length) return;
+  const lines = state.hosts.map(h=> h.ports.map(p=>h.ip+':'+p.port+' ('+p.svc.toUpperCase()+')').join(' '));
+  const blob = new Blob([lines.join('\n')+'\n'], {type:'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'asn-hosts.txt';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 5000);
+  setStatus('Exported '+state.hosts.length+' hosts.');
+}
+
+$('#btnParse').onclick = doParse;
+$('#mParse').onclick = doParse;
+$('#btnClear').onclick = doClear;
+$('#mClear').onclick = doClear;
+$('#mExport').onclick = doExport;
+$('#mAbout').onclick = ()=>alert('ASNIDX\nClient-side viewer for Censys/Shodan style search-result exports.\nEverything runs in your browser \u2014 nothing is uploaded anywhere.\nParsing is heuristic; use "paste / edit raw source" to fix misreads before exporting.');
+$('#filter').oninput = render;
+$('#stFilter').onchange = render;
+
+setStatus('Load a file or paste source, then press Parse.');
+</script>
+</body>
+</html>
