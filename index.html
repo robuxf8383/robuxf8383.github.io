@@ -1,112 +1,488 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Wayback CDX API Generator</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            margin: 20px;
-            padding: 10px;
-            max-width: 600px;
-        }
-        input, select, button {
-            width: 100%;
-            margin-bottom: 10px;
-            padding: 8px;
-        }
-        button {
-            background-color: #007bff;
-            color: white;
-            border: none;
-            cursor: pointer;
-        }
-        button:hover {
-            background-color: #0056b3;
-        }
-        #output {
-            margin-top: 20px;
-            word-break: break-word;
-            padding: 10px;
-            background-color: #f8f9fa;
-            border: 1px solid #ccc;
-        }
-        .checkbox-container {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wayback CDX API Generator</title>
+
+<style>
+:root {
+    color-scheme: dark;
+    --bg: #101216;
+    --panel: #1a1d24;
+    --input: #252a34;
+    --border: #363d49;
+    --text: #e8eaf0;
+    --muted: #9ba4b2;
+    --accent: #3685f5;
+    --accent-hover: #2469cc;
+    --output: #12161d;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 30px 16px;
+}
+
+.container {
+    max-width: 650px;
+    margin: auto;
+    padding: 25px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 8px 30px rgba(0,0,0,.25);
+}
+
+h2 {
+    margin-top: 0;
+    font-size: 23px;
+}
+
+h3 {
+    font-size: 17px;
+    margin-top: 25px;
+}
+
+.description {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.6;
+    margin-bottom: 22px;
+}
+
+label {
+    display: block;
+    font-size: 14px;
+    font-weight: bold;
+    margin: 16px 0 7px;
+}
+
+input, select, button {
+    width: 100%;
+    padding: 11px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--input);
+    color: var(--text);
+    font-size: 14px;
+}
+
+input:focus, select:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+input::placeholder {
+    color: #788493;
+}
+
+select {
+    cursor: pointer;
+}
+
+button {
+    background: var(--accent);
+    border: none;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+    margin-top: 20px;
+    transition: background .2s;
+}
+
+button:hover {
+    background: var(--accent-hover);
+}
+
+button.secondary {
+    background: #343c49;
+    margin-top: 10px;
+}
+
+button.secondary:hover {
+    background: #465366;
+}
+
+small {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+    margin-top: 6px;
+}
+
+.checkbox-container {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 17px;
+}
+
+.checkbox-container input {
+    width: auto;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.checkbox-container label {
+    margin: 0;
+    font-weight: normal;
+    cursor: pointer;
+}
+
+.output {
+    margin-top: 12px;
+    padding: 15px;
+    background: var(--output);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+    line-height: 1.6;
+    min-height: 45px;
+}
+
+.output a {
+    color: #79b5ff;
+    text-decoration: none;
+}
+
+.output a:hover {
+    text-decoration: underline;
+}
+
+.error {
+    color: #ff7777;
+}
+
+.source-info {
+    padding: 11px;
+    margin-top: 12px;
+    border-left: 3px solid var(--accent);
+    background: var(--output);
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.disabled {
+    opacity: .4;
+    pointer-events: none;
+}
+
+footer {
+    color: var(--muted);
+    font-size: 11px;
+    margin-top: 20px;
+    text-align: center;
+}
+
+@media(max-width: 500px) {
+    body {
+        padding: 15px 10px;
+    }
+
+    .container {
+        padding: 18px;
+    }
+}
+</style>
 </head>
+
 <body>
+
+<div class="container">
 
     <h2>Wayback CDX API Generator</h2>
 
-    <label for="url">URL:</label>
-    <input type="text" id="url" placeholder="Enter URL (e.g., archive.org)">
+    <p class="description">
+        Generate CDX API queries for the Internet Archive
+        Wayback Machine or Archive-It.
+        Results return original URLs only.
+    </p>
 
-    <label for="matchType">Match Type:</label>
-    <select id="matchType">
-        <option value="exact">Exact</option>
-        <option value="prefix">Prefix</option>
-        <option value="host">Host</option>
-        <option value="domain">Domain</option>
+    <label for="source">Archive Source:</label>
+
+    <select id="source" onchange="updateSource()">
+        <option value="ia" selected>Internet Archive (Default)</option>
+        <option value="archiveit">Archive-It</option>
     </select>
 
-    <label for="from">From Date (YYYYMMDDhhmmss):</label>
-    <input type="text" id="from" placeholder="Start date (optional)">
+    <div id="sourceInfo" class="source-info">
+        Internet Archive CDX endpoint:
+        web.archive.org/cdx/search/cdx
+    </div>
 
-    <label for="to">To Date (YYYYMMDDhhmmss):</label>
-    <input type="text" id="to" placeholder="End date (optional)">
+    <label for="url">URL:</label>
+
+    <input
+        type="text"
+        id="url"
+        placeholder="Enter URL (e.g. example.com)"
+    >
+
+    <label for="matchType">Match Type:</label>
+
+    <select id="matchType">
+        <option value="domain" selected>Domain</option>
+        <option value="host">Host</option>
+        <option value="prefix">Prefix</option>
+        <option value="exact">Exact</option>
+    </select>
+
+    <label for="from">From Date:</label>
+
+    <input
+        type="text"
+        id="from"
+        placeholder="YYYYMMDDhhmmss (optional)"
+        maxlength="14"
+    >
+
+    <label for="to">To Date:</label>
+
+    <input
+        type="text"
+        id="to"
+        placeholder="YYYYMMDDhhmmss (optional)"
+        maxlength="14"
+    >
 
     <label for="limit">Limit:</label>
-    <input type="number" id="limit" placeholder="Number of results (optional)">
 
-    <div class="checkbox-container">
+    <input
+        type="number"
+        id="limit"
+        placeholder="Number of results (optional)"
+        min="1"
+    >
+
+    <div class="checkbox-container" id="fastLatestContainer">
         <input type="checkbox" id="fastLatest">
         <label for="fastLatest">Enable Fast Latest</label>
     </div>
 
-    <button onclick="generateUrl()">Generate API URL</button>
+    <small id="fastLatestInfo">
+        Internet Archive option for faster latest-capture queries.
+    </small>
+
+    <button onclick="generateUrl()">
+        Generate API URL
+    </button>
+
+    <button class="secondary" onclick="copyUrl()">
+        Copy API URL
+    </button>
 
     <h3>Generated API URL:</h3>
-    <div id="output"></div>
 
-    <script>
-        function generateUrl() {
-            let baseUrl = "http://web.archive.org/cdx/search/cdx?";
-            let params = [];
+    <div class="output" id="output">
+        Your generated API URL will appear here.
+    </div>
 
-            let url = document.getElementById("url").value.trim();
-            if (!url) {
-                alert("Please enter a URL.");
-                return;
-            }
-            params.push(`url=${encodeURIComponent(url)}`);
+    <footer>
+        CDX API Generator · Internet Archive & Archive-It
+    </footer>
 
-            let matchType = document.getElementById("matchType").value;
-            if (matchType !== "exact") params.push(`matchType=${matchType}`);
+</div>
 
-            let from = document.getElementById("from").value.trim();
-            if (from) params.push(`from=${from}`);
+<script>
 
-            let to = document.getElementById("to").value.trim();
-            if (to) params.push(`to=${to}`);
+let generatedUrl = "";
 
-            // Ensure fl=original&collapse=urlkey appears before limit
-            params.push("fl=original&collapse=urlkey");
+function updateSource() {
 
-            let limit = document.getElementById("limit").value.trim();
-            if (limit) params.push(`limit=${limit}`);
+    const source = document.getElementById("source").value;
 
-            let fastLatestChecked = document.getElementById("fastLatest").checked;
-            if (fastLatestChecked) params.push("fastLatest=true");
+    const info = document.getElementById("sourceInfo");
+    const fastContainer =
+        document.getElementById("fastLatestContainer");
+    const fastInfo =
+        document.getElementById("fastLatestInfo");
+    const fastCheckbox =
+        document.getElementById("fastLatest");
 
-            let apiUrl = baseUrl + params.join("&");
-            document.getElementById("output").innerHTML = `<a href="${apiUrl}" target="_blank">${apiUrl}</a>`;
-        }
-    </script>
+    if (source === "ia") {
+
+        info.textContent =
+            "Internet Archive CDX endpoint: " +
+            "web.archive.org/cdx/search/cdx";
+
+        fastContainer.classList.remove("disabled");
+        fastInfo.textContent =
+            "Internet Archive option for faster latest-capture queries.";
+
+    } else {
+
+        info.textContent =
+            "Archive-It CDX/C endpoint: " +
+            "wayback.archive-it.org/all/timemap/cdx. " +
+            "The collection is automatically set to all.";
+
+        fastContainer.classList.add("disabled");
+        fastInfo.textContent =
+            "Fast Latest is only included for Internet Archive queries.";
+
+        fastCheckbox.checked = false;
+    }
+
+    generatedUrl = "";
+    document.getElementById("output").textContent =
+        "Your generated API URL will appear here.";
+}
+
+function generateUrl() {
+
+    const source =
+        document.getElementById("source").value;
+
+    const url =
+        document.getElementById("url").value.trim();
+
+    const matchType =
+        document.getElementById("matchType").value;
+
+    const from =
+        document.getElementById("from").value.trim();
+
+    const to =
+        document.getElementById("to").value.trim();
+
+    const limit =
+        document.getElementById("limit").value.trim();
+
+    const fastLatest =
+        document.getElementById("fastLatest").checked;
+
+    const output =
+        document.getElementById("output");
+
+    function showError(message) {
+        generatedUrl = "";
+        output.className = "output error";
+        output.textContent = message;
+    }
+
+    if (!url) {
+        showError("Please enter a URL.");
+        return;
+    }
+
+    if (from && !/^\d{1,14}$/.test(from)) {
+        showError(
+            "From date must contain between 1 and 14 digits."
+        );
+        return;
+    }
+
+    if (to && !/^\d{1,14}$/.test(to)) {
+        showError(
+            "To date must contain between 1 and 14 digits."
+        );
+        return;
+    }
+
+    if (limit && (
+        !/^\d+$/.test(limit) ||
+        Number(limit) < 1
+    )) {
+        showError("Limit must be a positive integer.");
+        return;
+    }
+
+    let baseUrl;
+
+    if (source === "ia") {
+
+        baseUrl =
+            "https://web.archive.org/cdx/search/cdx";
+
+    } else {
+
+        // Archive-It always searches the "all" endpoint.
+        baseUrl =
+            "https://wayback.archive-it.org/all/timemap/cdx";
+    }
+
+    const params = new URLSearchParams();
+
+    params.set("url", url);
+
+    // Exact is the default CDX matching mode.
+    // Other match types are explicitly included.
+    if (matchType !== "exact") {
+        params.set("matchType", matchType);
+    }
+
+    if (from) {
+        params.set("from", from);
+    }
+
+    if (to) {
+        params.set("to", to);
+    }
+
+    // Preserve original URL-only output.
+    params.set("fl", "original");
+
+    // Preserve original duplicate collapsing.
+    params.set("collapse", "urlkey");
+
+    if (limit) {
+        params.set("limit", limit);
+    }
+
+    // Fast Latest is an Internet Archive option.
+    if (source === "ia" && fastLatest) {
+        params.set("fastLatest", "true");
+    }
+
+    generatedUrl =
+        baseUrl + "?" + params.toString();
+
+    output.className = "output";
+
+    const link = document.createElement("a");
+
+    link.href = generatedUrl;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = generatedUrl;
+
+    output.replaceChildren(link);
+}
+
+async function copyUrl() {
+
+    if (!generatedUrl) {
+        alert("Generate an API URL first.");
+        return;
+    }
+
+    try {
+
+        await navigator.clipboard.writeText(generatedUrl);
+
+        alert("API URL copied to clipboard!");
+
+    } catch (error) {
+
+        alert(
+            "Unable to copy automatically. " +
+            "Please copy the URL manually."
+        );
+    }
+}
+
+</script>
 
 </body>
 </html>
